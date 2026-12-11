@@ -18,6 +18,8 @@ const TEMA = new RegExp([
   "canabidiol", "cannabis medicinal", "insulina", "oncol[oó]g", "quimioterapi", "radioterapi", "neuropedia",
 ].join("|"), "i");
 const EXCLUI = /criminal|j[uú]ri|penal|viol[eê]ncia dom|execu[cç][aã]o fiscal|sucess[oõ]es|registros p[uú]blicos|tr[aá]fico de drogas|fam[ií]lia|alimentos|uni[aã]o est[aá]vel|div[oó]rcio|invent[aá]rio|usucapi/i;
+// BPC/LOAS nao entra no radar de saude (pedido de 11/12/2026: deixar so as isencoes)
+const BPC = /\b(bpc|loas)\b|benef[ií]cio de presta[cç][aã]o continuada|amparo (social|assistencial)/i;
 const DISPOSITIVO = /julgo (totalmente |parcialmente )?(im)?procedente|julgo extint|dou( parcial)? provimento|nego provimento|conhe[cç]o .{0,60}provimento|homologo|(defiro|indefiro)[^.]{0,80}(tutela|liminar|antecipa[cç][aã]o)|(concedo|denego)[^.]{0,60}(tutela|liminar|seguran[cç]a)|(deferi|indeferi)mento da (tutela|liminar)/i;
 const TITULO = /^\s*(Ju[ií]z[a]?( de Direito| Substitut[oa]| Titular| Auxiliar| Federal)?|Desembargador[a]?( Federal)?( Relator[a]?)?|Relator[a]?)\b(.*)$/i;
 const NOME = /^[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç']+( (d[aeo]s?|e|[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-Za-zÁÉÍÓÚÂÊÔÃÕÇáéíóúâêôãõç'.]+)){1,7}$/;
@@ -140,6 +142,7 @@ async function coletar(body: any) {
       if (EXCLUI.test(cabeca)) continue;
       const t = limpa(texto);
       if (!TEMA.test(t) || !DISPOSITIVO.test(t)) continue;
+      if (BPC.test(t)) continue;   // BPC/LOAS fica fora do radar de saude (so isencoes)
       const processo = pega(x, "numeroprocessocommascara", "numero_processo", "numeroProcesso");
       const trecho = trechoDispositivo(t);
       const chave = await sha("saude|" + processo + "|" + trecho.replace(/\s+/g, " ").slice(0, 400));

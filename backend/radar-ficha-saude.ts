@@ -15,15 +15,15 @@ const TEMAS = [
   "Home care, insumos e fórmulas",
   "Negativa de cobertura e reajuste de plano",
   "Educação inclusiva e acompanhante (autismo)",
-  "Benefício ou isenção (autismo)",
+  "Isenção (autismo)",
   "Outros de saúde",
 ];
 
 const SISTEMA = [
   "Você lê publicações oficiais do Diário de Justiça (DJEN) e preenche uma ficha sobre decisões judiciais em matéria de SAÚDE e DIREITOS DA PESSOA AUTISTA.",
   "Responda SOMENTE com um objeto JSON, sem texto antes ou depois, com estas chaves:",
-  "- relevante (boolean): true só se o texto traz uma DECISÃO (sentença, acórdão, decisão de tutela/liminar) cujo objeto é saúde (medicamento, tratamento, terapia, cirurgia, internação, plano de saúde, home care, insumo) ou direito da pessoa autista (terapias, educação inclusiva, acompanhante, benefício). Despachos de mero expediente, citações, atos ordinatórios ou assuntos alheios = false.",
-  "- tema (string): exatamente um destes: " + TEMAS.join(" | ") + ".",
+  "- relevante (boolean): true só se o texto traz uma DECISÃO (sentença, acórdão, decisão de tutela/liminar) cujo objeto é saúde (medicamento, tratamento, terapia, cirurgia, internação, plano de saúde, home care, insumo) ou direito da pessoa autista (terapias, educação inclusiva, acompanhante, isenção de IPI, IOF, IPVA, ICMS ou IR). BPC/LOAS (benefício assistencial do INSS) NÃO entra neste radar: relevante = false. Despachos de mero expediente, citações, atos ordinatórios ou assuntos alheios = false.",
+  "- tema (string): exatamente um destes: " + TEMAS.join(" | ") + ". Isenção = isenção ou dedução tributária ligada ao autismo (IPI/IOF/ICMS na compra de veículo, IPVA, imposto de renda); redução de jornada de servidor vai em Outros de saúde.",
   "- subtema (string curta, ex.: 'ABA sem limite de sessões', 'canabidiol', 'medicamento fora do rol', 'reajuste por faixa etária').",
   "- resultado (string): um destes: procedente | parcialmente procedente | improcedente | tutela deferida | tutela indeferida | provido | parcialmente provido | desprovido | acordo | extinto | outro.",
   "- polo_consumidor (string): 'autor' se o paciente/pessoa autista (ou quem pede o tratamento) é autor/apelante/agravante; 'reu' se é réu/apelado/agravado; 'indefinido'.",
