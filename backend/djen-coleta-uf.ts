@@ -93,7 +93,7 @@ async function coletar(body: any) {
     if (p?.concluido) return { tribunal, data, ja_concluido: true };
     if (p?.proxima_pagina) pagina = p.proxima_pagina;
     if (p?.termo) termo = p.termo;
-    falhouAntes = !!p?.ultimo_status && p.ultimo_status !== "200";
+    falhouAntes = !!p?.ultimo_status && !String(p.ultimo_status).startsWith("200");
   }
 
   const orgCache = new Map<string, number>(), magCache = new Map<string, number>();
@@ -145,7 +145,7 @@ async function coletar(body: any) {
       if (falhouAntes) {
         termo++; pagina = 1; falhouAntes = false;
         if (termo >= TERMOS.length) fim = true;
-        ultimo = "pulou termo apos " + ultimo;
+        ultimo = "200 (pulou o termo anterior apos erro " + ultimo + ")";
       }
       await salvarProgresso();
       break;
