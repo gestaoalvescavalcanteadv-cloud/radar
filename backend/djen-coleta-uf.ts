@@ -7,8 +7,10 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const BASE = "https://comunicaapi.pje.jus.br/api/v1/comunicacao";
 
 // Termos de busca no DJEN (cada um e consultado separadamente, dia a dia)
-const TERMOS = ["consignado", "RMC", "empréstimo", "tarifa", "capitalização", "seguro", "cartão de crédito",
-  "juros remuneratórios", "negativação", "Serasa", "busca e apreensão", "Pix", "superendividamento"];
+// So palavras sem acento: o TJGO publica com entidades HTML e a busca da API nao acha palavra acentuada;
+// palavras de 3 letras (RMC, Pix) a API recusa ("sistema muito ocupado")
+const TERMOS = ["consignado", "margem", "financeira", "Serasa", "inadimplentes", "seguro", "tarifa", "fraude", "golpe",
+  "superendividamento"];
 
 // Todos os temas bancarios (os do radar principal e os extras)
 const TEMA = new RegExp([
@@ -85,11 +87,13 @@ async function coletar(body: any) {
 
   let pagina = Number(body.paginaInicial || 1);
   let termo = Number(body.termo || 0);
+  let falhouAntes = false;
   if (auto) {
     const { data: p } = await db.from("coleta_progresso_uf").select("*").eq("tribunal", tribunal).eq("data", data).maybeSingle();
     if (p?.concluido) return { tribunal, data, ja_concluido: true };
     if (p?.proxima_pagina) pagina = p.proxima_pagina;
     if (p?.termo) termo = p.termo;
+    falhouAntes = !!p?.ultimo_status && p.ultimo_status !== "200";
   }
 
   const orgCache = new Map<string, number>(), magCache = new Map<string, number>();
@@ -136,7 +140,16 @@ async function coletar(body: any) {
       await new Promise((ok) => setTimeout(ok, 2500 * (tent + 1)));
     }
     ultimo = String(r?.status ?? "falha");
-    if (!r || !r.ok) { await salvarProgresso(); break; }
+    if (!r || !r.ok) {
+      // o mesmo termo falhou de novo na rodada seguinte: pula para o proximo termo em vez de travar o dia
+      if (falhouAntes) {
+        termo++; pagina = 1; falhouAntes = false;
+        if (termo >= TERMOS.length) fim = true;
+        ultimo = "pulou termo apos " + ultimo;
+      }
+      await salvarProgresso();
+      break;
+    }
     const b = await r.json().catch(() => ({}));
     const itens: any[] = b.items || b.itens || [];
     lidas += itens.length;
