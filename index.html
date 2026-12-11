@@ -117,6 +117,10 @@
   .faixa-radar .prog{height:8px;border-radius:4px;background:#e9e1cc;overflow:hidden;margin-top:8px;max-width:420px}
   .faixa-radar .prog i{display:block;height:100%;background:var(--gold);transition:width .6s ease}
   body.r-saude .so-bancario{display:none!important}
+  body.uf-outro .so-ce{display:none!important}
+  .estados{display:flex;align-items:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+  .estados .rot{font-size:12.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .estados .seg button{min-width:96px}
 </style>
 </head>
 <body>
@@ -140,6 +144,14 @@
 </header>
 
 <main>
+  <div class="estados so-bancario">
+    <span class="rot">Estado</span>
+    <div class="seg" id="ufs">
+      <button data-uf="CE" class="on">Ceará</button>
+      <button data-uf="GO">Goiás</button>
+      <button data-uf="SP">São Paulo</button>
+    </div>
+  </div>
   <div class="faixa-radar" id="faixaRadar"></div>
   <section class="kpis" id="kpis"><div class="carregando">Carregando…</div></section>
 
@@ -148,8 +160,8 @@
     <div class="sub" id="mSub"></div>
     <div class="mapa-ctrl">
       <div class="seg" id="mVisao">
-        <button data-v="dec" class="on">Decisões do TJCE</button>
-        <button data-v="opo" class="so-bancario">Oportunidade de mercado</button>
+        <button data-v="dec" class="on" id="mBtnDec">Decisões do TJCE</button>
+        <button data-v="opo" class="so-bancario so-ce">Oportunidade de mercado</button>
       </div>
     </div>
     <div class="mapa-ctrl">
@@ -171,7 +183,7 @@
     <div class="aviso" style="margin-top:12px" id="mRodape"></div>
   </section>
 
-  <section class="card so-bancario" id="cardMercado">
+  <section class="card so-bancario so-ce" id="cardMercado">
     <h2>Os 184 municípios · potencial de mercado jurídico</h2>
     <div class="sub">Índice de Potencial Jurídico Municipal (IPJM) a partir de dados oficiais do IBGE, do Ministério da Previdência e das decisões do próprio radar. Clique no cabeçalho para ordenar.</div>
     <div class="mapa-ctrl">
@@ -189,7 +201,7 @@
     <div id="tTabela" class="rolagem"><div class="carregando">Carregando…</div></div>
   </section>
 
-  <section class="card so-bancario" id="cardProjecao">
+  <section class="card so-bancario so-ce" id="cardProjecao">
     <h2>Projeção de receita por município</h2>
     <div class="sub">Os números abaixo são <b>premissas suas</b>, não dados: mexa nos controles e a projeção se refaz para os municípios do recorte escolhido acima.</div>
     <div id="projCtrl" class="quadro"></div>
@@ -234,19 +246,28 @@
 <footer>
   A classificação de cada decisão é feita por IA e pode conter erros;
   confira sempre a íntegra pelo link oficial antes de citar. Magistrados com menos de 10 decisões num recorte aparecem marcados como “amostra pequena”.
-  Malha municipal do Ceará: IBGE.
+  Malhas municipais: IBGE.
 </footer>
 
 <script>
 const API = "https://wvvhlhyfzzoexaywyamm.supabase.co/functions/v1/radar-api";
 
 /* ===== os radares: mesma tela, dados e textos de cada um ===== */
+const ESTADOS = {
+  CE: { nome: "Ceará", doEstado: "do Ceará", trib: "TJCE", malha: "ce-municipios.json" },
+  GO: { nome: "Goiás", doEstado: "de Goiás", trib: "TJGO", malha: "go-municipios.json" },
+  SP: { nome: "São Paulo", doEstado: "de São Paulo", trib: "TJSP", malha: "sp-municipios.json" },
+};
+const H0 = location.hash.replace("#", "").toUpperCase();
+let UF = ESTADOS[H0] ? H0 : "CE";
+const uf = () => RADAR === "saude" ? "CE" : UF;      // o radar de saúde é do Ceará (TJCE e TRF5)
+const E = () => ESTADOS[uf()];
 const RADARES = {
   bancario: {
-    titulo: "LitigaRadar · Placar de decisões bancárias do TJCE",
-    sub: "Placar das decisões bancárias e consumeristas do TJCE.",
+    get titulo() { return "LitigaRadar · Placar de decisões bancárias do " + E().trib; },
+    get sub() { return "Placar das decisões bancárias e consumeristas do " + E().trib + "."; },
     quem: "consumidor", aoQuem: "ao consumidor",
-    mapa: "Mapa do Ceará · onde vale a pena entrar com a ação",
+    get mapa() { return "Mapa " + E().doEstado + " · onde vale a pena entrar com a ação"; },
   },
   saude: {
     titulo: "LitigaRadar · Saúde e direitos do autista",
@@ -264,7 +285,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const NOME_RUIM = /(poder judici|tribunal de justi|gabinete|comarca de|data de ingresso|direito privado|secretaria)/i;
 const nomeOk = n => n && n.trim().length >= 8 && !NOME_RUIM.test(n);
 async function api(params) {
-  const r = await fetch(API + "?" + new URLSearchParams({ ...params, radar: RADAR }));
+  const extra = RADAR === "bancario" ? { tribunal: E().trib } : {};
+  const r = await fetch(API + "?" + new URLSearchParams({ ...params, radar: RADAR, ...extra }));
   if (!r.ok) throw new Error("Erro " + r.status);
   const j = await r.json();
   if (params.q === "magistrados") return j.filter(m => nomeOk(m.nome));
@@ -447,8 +469,8 @@ const MAPA = {
 };
 
 const SEM_ACENTO = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/-/g, " ").trim();
-const APELIDOS = { "itapaje": "itapage" };     // o IBGE ainda grafa Itapagé
-const chaveMun = s => { const k = SEM_ACENTO(s); return APELIDOS[k] || k; };
+const APELIDOS = { "itapaje": "itapage", "moji mirim": "mogimirim", "mojimirim": "mogimirim" };     // o IBGE ainda grafa Itapagé
+const chaveMun = s => { const k = SEM_ACENTO(s).replace(/[^a-z]/g, ""); return APELIDOS[k] || k; };
 
 const mil = v => v == null ? "—" : fmt.format(Math.round(v));
 const ESCALAS = {
@@ -538,10 +560,14 @@ function faixaDe(metrica, v) {
 }
 
 async function carregarMalha() {
-  if (MAPA.malha) return MAPA.malha;
-  const [a, b] = await Promise.all([fetch("ce-municipios.json"), fetch("municipios-ce-oportunidade.json")]);
+  if (MAPA.malha && MAPA.malha.uf === uf()) return MAPA.malha;
+  // trocou de estado: começa o mapa do zero
+  MAPA.malha = null; MAPA.meta = null; MAPA.mun.clear(); MAPA.caminhos.clear(); MAPA.porChave.clear(); MAPA.chaveDe.clear();
+  const ehCE = uf() === "CE";
+  const [a, b] = await Promise.all([fetch(E().malha), ehCE ? fetch("municipios-ce-oportunidade.json") : Promise.resolve({ ok: false })]);
   if (!a.ok) throw new Error("malha " + a.status);
   MAPA.malha = await a.json();
+  MAPA.chavesMalha = new Set(MAPA.malha.mun.map(m => chaveMun(m.n)));
   if (b.ok) {
     const j = await b.json();
     MAPA.meta = j;
@@ -571,12 +597,25 @@ function desenharBotoesMetrica() {
   });
 }
 
+// sede da comarca a partir do nome do órgão: TJCE "… da Comarca de X"; TJGO "X - 1ª Vara Cível"; TJSP "1ª Vara Cível - X", "Foro de X - …"
+function comarcaDoOrgao(nome) {
+  const ok = n => n && MAPA.chavesMalha && MAPA.chavesMalha.has(chaveMun(n)) ? n.trim() : null;
+  let g = /Comarca de (.+?)\s*$/i.exec(nome) || /Subse[çc][ãa]o Judici[áa]ria de (.+?)(\/CE| - CE)?\s*$/i.exec(nome);
+  if (g) return uf() === "CE" ? g[1] : ok(g[1]);
+  if (uf() === "CE") return null;
+  if (/^Foro (Regional|Central)/i.test(nome)) return "São Paulo";
+  g = /^Foro (?:Distrital )?de (.+?)\s+-\s+/i.exec(nome);
+  if (g && ok(g[1])) return ok(g[1]);
+  const partes = nome.split(/\s+[-–]\s+/);
+  return ok(partes[0]) || ok(partes[partes.length - 1]);
+}
+
 function agregarComarcas(orgaos) {
   const m = new Map();
   orgaos.forEach(o => {
-    const g = /Comarca de (.+?)\s*$/.exec(o.nome) || /Subse[çc][ãa]o Judici[áa]ria de (.+?)(\/CE| - CE)?\s*$/i.exec(o.nome);
-    if (!g) return;
-    const nome = g[1], k = chaveMun(nome);
+    const nome = comarcaDoOrgao(o.nome);
+    if (!nome) return;
+    const k = chaveMun(nome);
     if (!m.has(k)) m.set(k, { nome, total: 0, fav: 0, contra: 0, merito: 0, dmQtd: 0, dmSoma: 0, orgaos: [] });
     const c = m.get(k);
     const fav = o.favoraveis || 0, contra = o.contrarias ?? Math.max(0, o.total - fav);
@@ -714,6 +753,8 @@ function desenharRanking() {
 const c_merito = c => c.merito >= 10;
 
 function ligarInteracoes(svg) {
+  if (svg.dataset.ligado) return;
+  svg.dataset.ligado = "1";
   const tip = document.getElementById("tipMapa");
   const box = svg.parentElement;
   const e = () => ESCALAS[MAPA.metrica];
@@ -905,6 +946,7 @@ function municipiosFiltrados() {
 }
 
 function montarMercado() {
+  if (uf() !== "CE") return;
   if (!MAPA.meta) { document.getElementById("tTabela").innerHTML = '<div class="carregando">Base municipal indisponível.</div>'; return; }
   if (!document.getElementById("projCtrl").children.length) {
     document.getElementById("projCtrl").innerHTML = PREM.map(p => `<div>
@@ -1009,6 +1051,15 @@ document.getElementById("tMetodo").onclick = () => {
 
 function desenharFaixa(r) {
   const el = document.getElementById("faixaRadar");
+  if (RADAR === "bancario" && uf() !== "CE") {
+    const dias = r.dias_coletados || 0, meta = 60, pct = Math.min(100, Math.round(100 * dias / meta));
+    el.style.display = "block";
+    el.innerHTML = `<b>Estado novo, em carga.</b> O robô está lendo as decisões bancárias dos últimos 60 dias do ${E().trib}, do dia mais recente para o mais antigo.
+      ${fmt.format(dias)} de ${meta} dias já varridos${r.pendentes_ficha ? ` · ${fmt.format(r.pendentes_ficha)} decisões aguardando leitura pela IA` : ""}.
+      O placar vai crescendo a cada dia; até a carga terminar, os números ainda são parciais.
+      <div class="prog"><i style="width:${pct}%"></i></div>`;
+    return;
+  }
   if (RADAR !== "saude") { el.style.display = "none"; return; }
   const dias = r.dias_coletados || 0, meta = 364, pct = Math.min(100, Math.round(100 * dias / meta));
   el.style.display = "block";
@@ -1027,16 +1078,22 @@ function aplicarTextos() {
   document.getElementById("optFav").textContent = "Só favoráveis " + R().aoQuem;
   document.getElementById("optContra").textContent = "Só contrárias " + R().aoQuem;
   document.body.classList.toggle("r-saude", RADAR === "saude");
+  document.body.classList.toggle("uf-outro", uf() !== "CE");
+  document.getElementById("mBtnDec").textContent = RADAR === "saude" ? "Decisões do TJCE e TRF5" : "Decisões do " + E().trib;
+  document.getElementById("svgMapa").setAttribute("aria-label", "Mapa das comarcas " + E().doEstado);
+  document.querySelectorAll("#ufs button").forEach(b => b.classList.toggle("on", b.dataset.uf === UF));
   document.querySelectorAll("#radares button").forEach(b => b.classList.toggle("on", b.dataset.r === RADAR));
 }
 
-async function trocarRadar(novo) {
-  if (novo === RADAR) return;
+function hashAtual() { return RADAR === "saude" ? "#saude" : UF === "CE" ? location.pathname + location.search : "#" + UF.toLowerCase(); }
+async function trocarRadar(novo, novaUF) {
+  if (novo === RADAR && (!novaUF || novaUF === UF)) return;
   RADAR = novo;
-  history.replaceState(null, "", novo === "saude" ? "#saude" : location.pathname + location.search);
+  if (novaUF) UF = novaUF;
+  history.replaceState(null, "", hashAtual());
   document.body.classList.add("trocando");
   aplicarTextos();
-  if (RADAR === "saude" && MAPA.visao === "opo") document.querySelector('#mVisao button[data-v="dec"]').click();
+  if ((RADAR === "saude" || uf() !== "CE") && MAPA.visao === "opo") document.querySelector('#mVisao button[data-v="dec"]').click();
   document.getElementById("fTema").value = ""; document.getElementById("mTema").value = "";
   document.getElementById("detalhe").style.display = "none";
   document.getElementById("kpis").innerHTML = '<div class="carregando">Carregando…</div>';
@@ -1052,7 +1109,11 @@ async function trocarRadar(novo) {
   document.body.classList.remove("trocando");
 }
 document.querySelectorAll("#radares button").forEach(b => b.onclick = () => trocarRadar(b.dataset.r));
-window.addEventListener("hashchange", () => trocarRadar(location.hash === "#saude" ? "saude" : "bancario"));
+document.querySelectorAll("#ufs button").forEach(b => b.onclick = () => trocarRadar("bancario", b.dataset.uf));
+window.addEventListener("hashchange", () => {
+  const h = location.hash.replace("#", "").toUpperCase();
+  if (h === "SAUDE") trocarRadar("saude"); else trocarRadar("bancario", ESTADOS[h] ? h : "CE");
+});
 aplicarTextos();
 
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => trocarAba(b.dataset.aba));
